@@ -5,6 +5,46 @@
 #define MAX_POJEMNOSC 1000
 #define MAX_CZAS_T 60
 
+static int shm_id = -1;
+static StanStacji *stan = NULL;
+
+void sprzataj_ipc(void)
+{
+   if (stan != NULL && stan != (void *)-1)
+   {
+        if (shmdt(stan) == -1) 
+	{
+            perror("Blad shmdt");
+        }
+        stan = NULL;
+    }
+
+    if (shm_id != -1) 
+    {
+        if (shmctl(shm_id, IPC_RMID, NULL) == -1)
+        {
+            perror("Blad shmctl IPC_RMID");
+        }
+        else
+        {
+            printf("[MAIN] Pamiec dzielona zostala usunieta.\n");
+        }
+        shm_id = -1;
+    }
+}
+
+void obsluga_sigint(int sig) 
+{
+    (void)sig;
+    printf("\n[MAIN] Otrzymano SIGINT (CTLR+C). Sprzatam IPC i koncze.\n");
+    if (stan != NULL) 
+    {
+        stan->koniec_symulacji = 1;
+    }
+    sprzataj_ipc();
+    exit(EXIT_FAILURE);
+}
+
 /* Funkcja zamieniająca napis na liczbę całkowitą i sprawdzająca błędy */
 int parsuj_liczbe(const char *str, const char *nazwa_parametru) {
     char *endptr;
@@ -66,6 +106,48 @@ int main(int argc, char *argv[]) {
 
     printf("[MAIN] Wprowadzone parametry: N=%d pociagow, P=%d miejsc, R=%d rowerow, T=%ds\n", N, P, R, T);
     printf("[MAIN] Start (PID: %d)\n", getpid());
+   
+    /* Rejestracja obslugi CTRL+C */
+    struct sigaction sa;
+    sa.sa_handler = obsluga_sigint;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    CHECK_ERR(sigaction(SIGINT, &sa, NULL), "Blad sigaction SIGINT");   
+    
+   /* Generowanie klucza IPC */
+   key_t klucz = ftok(FTOK_PATH, FTOK_ID);
+   CHECK_ERR(klucz, "Blad ftok");
+
+   /* Tworzenie segmentu pamieci dzielonej (prawa 0600) */
+   shm_id = shmget(klucz, sizeof(StanStacji), IPC_CREAT | 0600);
+   CHECK_ERR(shm_id, "Blad shmget");
+
+   /* Dolaczanie pamieci do przestrzeni adresowej procesu */
+   stan = (StanStacji *)shmat(shm_id, NULL, 0);
+   if (stan == (void*)-1) 
+   {
+	perror("Blad shmat");
+	sprzataj_ipc();
+	exit(EXIT_FAILURE);
+   }
+
+
+   /* Inicjowanie stanow poczatkowych */
+    stan->N = N;
+    stan->P = P;
+    stan->R = R;
+    stan->T = T;
+    stan->pociag_na_stacji = 0;
+    stan->kierunek_pociagu = 'A';
+    stan->liczba_pasazerow = 0;
+    stan->liczba_rowerow = 0;
+    stan->kolejka_drzwi[0] = 0;
+    stan->kolejka_drzwi[1] = 0;
+    stan->kolejka_drzwi[2] = 0;
+    stan->stacja_otwarta = 1;
+    stan->koniec_symulacji = 0;
+
+   printf("[MAIN] Utworzono i zainicjalizowano pamiec dzielona (ID: %d).\n", shm_id);
 
     uruchom("./zawiadowca");
     uruchom("./kasa");
@@ -78,6 +160,7 @@ int main(int argc, char *argv[]) {
     uruchom("./pasazer");
 
     while (wait(NULL) > 0);
+    sprzataj_ipc();
     printf("[MAIN] Wszystkie procesy zakonczone.\n");
     return 0;
 }
