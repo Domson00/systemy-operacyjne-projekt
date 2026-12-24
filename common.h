@@ -9,9 +9,11 @@
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #include <signal.h>
+#include <sys/sem.h>
 
 #define FTOK_PATH "common.h"
 #define FTOK_ID   'M'
+#define FTOK_SEM_ID 'S'
 
 #define CHECK_ERR(expr, msg) \
     do { \
@@ -21,6 +23,17 @@
         } \
     } while (0)
 
+
+/* Indeksy semaforów w zestawie */
+enum {
+	SEM_SHM = 0, /* ochrona pamieci dzielonej */
+	SEM_PERON, /* dostep do peronu (maksmalnie 1 pociag) */
+	SEM_DRZWI_0, /* wejscie nr 1 -  dla pieszych */
+	SEM_DRZWI_1, /* wejscie nr 2 -  dla pieszych */
+	SEM_DRZWI_2, /* wejscie nr 3 -  dla rowerzystow */
+	SEM_LOG, /* ochrona pliku logów */
+	LICZBA_SEM /* laczna liczba semaforow  */
+};
 
 /* Struktura przechowywana w pamięci dzielonej */
 typedef struct
@@ -41,5 +54,41 @@ typedef struct
 	int koniec_symulacji; /* 1 - czas zakonczyc prace procesow */
  
 } StanStacji;
+
+/* Operacja P (czekaj/zamknij) - zmniejsza semafor o 1 */
+static inline void semafor_P(int sem_id, int sem_num)
+{
+	struct sembuf op =
+	{
+		(unsigned short)sem_num, -1, 0
+	};
+	
+	while(semop(sem_id, &op, 1) == -1)
+	{
+		/* Jesli proces otrzymal sygnal podczas czekania -> ponawiamy operacje */
+		if (errno == EINTR)
+			continue;
+		
+		perror("Blad semop P");
+		exit(EXIT_FAILURE);
+	}
+}
+
+/* Operacja V (zwolnij/otworz) - zwieksza semafor o 1 */
+static inline void semafor_V(int sem_id, int sem_num)
+ {
+    struct sembuf op =
+    {
+	 (unsigned short)sem_num, 1, 0
+    };
+   
+     if (semop(sem_id, &op, 1) == -1)
+     {
+        perror("Blad semop V");
+        exit(EXIT_FAILURE);
+     }
+ }
+
+
 
 #endif

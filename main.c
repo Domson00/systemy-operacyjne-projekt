@@ -5,6 +5,7 @@
 #define MAX_POJEMNOSC 1000
 #define MAX_CZAS_T 60
 
+static int sem_id = -1;
 static int shm_id = -1;
 static StanStacji *stan = NULL;
 
@@ -30,6 +31,20 @@ void sprzataj_ipc(void)
             printf("[MAIN] Pamiec dzielona zostala usunieta.\n");
         }
         shm_id = -1;
+    }
+
+    if (sem_id != -1)
+    {
+        if (semctl(sem_id, 0, IPC_RMID) == -1)
+	{
+       		 perror("Blad semctl IPC_RMID");
+        }
+        else
+        {
+       		 printf("[MAIN] Zestaw semaforow zostal usuniety.\n");
+        }
+
+   	 sem_id = -1;
     }
 }
 
@@ -148,6 +163,22 @@ int main(int argc, char *argv[]) {
     stan->koniec_symulacji = 0;
 
    printf("[MAIN] Utworzono i zainicjalizowano pamiec dzielona (ID: %d).\n", shm_id);
+
+   /* Utworzenie zestawu semaforow (prawa 0600) */
+   key_t sem_klucz = ftok(FTOK_PATH, FTOK_SEM_ID);
+   CHECK_ERR(sem_klucz, "Blad ftok dla semaforow");
+
+   sem_id = semget(sem_klucz, LICZBA_SEM, IPC_CREAT | 0600);
+   CHECK_ERR(sem_id, "Blad semget");
+
+   /* Ustawienie wartosci poczatkowej 1 dla kazdego semafora */
+   for (int i = 0; i < LICZBA_SEM; i++)
+   {
+   	 CHECK_ERR(semctl(sem_id, i, SETVAL, 1), "Blad semctl SETVAL"); 
+   }
+
+   printf("[MAIN] Utworzono i zainicjalizowano %d semaforow (ID: %d).\n", LICZBA_SEM, sem_id);
+
 
     uruchom("./zawiadowca");
     uruchom("./kasa");
