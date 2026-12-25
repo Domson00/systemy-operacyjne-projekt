@@ -10,6 +10,7 @@
 #include <sys/shm.h>
 #include <signal.h>
 #include <sys/sem.h>
+#include <sys/msg.h>
 
 #define FTOK_PATH "common.h"
 #define FTOK_ID   'M'
@@ -23,6 +24,8 @@
         } \
     } while (0)
 
+#define FTOK_MSG_ID 'Q'
+#define MTYPE_DO_KASY 1 /* Wszystkie prosby o bilet ide na typ 1  */
 
 /* Indeksy semaforów w zestawie */
 enum {
@@ -34,6 +37,16 @@ enum {
 	SEM_LOG, /* ochrona pliku logów */
 	LICZBA_SEM /* laczna liczba semaforow  */
 };
+
+/* Struktura komunikatu w kolejce  */
+typedef struct 
+{
+	long mtype; /* Adresat: 1 - Kasa, lub PID pasazera - odpowiedz */
+	pid_t pid_pasazera; /* Kto prosi o bilet */
+	char kierunek; /* 'A' lub 'B'  */
+	int czy_rower; /* 0 - pieszy, 1 - z rowerem  */
+	int bilet_wydany; /* 1 - bilet przyznany  */
+} KomunikatBilet;
 
 /* Struktura przechowywana w pamięci dzielonej */
 typedef struct

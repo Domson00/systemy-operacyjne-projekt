@@ -5,6 +5,7 @@
 #define MAX_POJEMNOSC 1000
 #define MAX_CZAS_T 60
 
+static int msg_id = -1;
 static int sem_id = -1;
 static int shm_id = -1;
 static StanStacji *stan = NULL;
@@ -46,6 +47,20 @@ void sprzataj_ipc(void)
 
    	 sem_id = -1;
     }
+
+   if (msg_id != -1)
+   {
+	if (msgctl(msg_id, IPC_RMID, NULL) == -1)
+	{
+		perror("Blad msgctl IPC_RMID");
+	}
+	else
+	{
+		printf("[MAIN] Kolejka komunikatow zostala usunieta.\n");
+	}
+	msg_id = -1;
+   }
+
 }
 
 void obsluga_sigint(int sig) 
@@ -178,7 +193,15 @@ int main(int argc, char *argv[]) {
    }
 
    printf("[MAIN] Utworzono i zainicjalizowano %d semaforow (ID: %d).\n", LICZBA_SEM, sem_id);
+   
+   /* Utworzenie kolejki komunikatow (prawa 0600) */
+   key_t msg_klucz = ftok(FTOK_PATH, FTOK_MSG_ID);
+   CHECK_ERR(msg_klucz, "Blad ftok dla kolejki");
 
+   msg_id = msgget(msg_klucz, IPC_CREAT | 0600);
+   CHECK_ERR(msg_id, "Blad msgget");
+
+   printf("[MAIN] Utworzono kolejke komunikatow (ID: %d).\n", msg_id);
 
     uruchom("./zawiadowca");
     uruchom("./kasa");
