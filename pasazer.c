@@ -33,6 +33,36 @@ int main(void)
 		perror("Pasazer blad shmat");
 		exit(EXIT_FAILURE);
 	}
+
+	/* 3. Podlaczenie do kolejki komunikatow (Kasa) */
+         key_t msg_klucz = ftok(FTOK_PATH, FTOK_MSG_ID);
+         CHECK_ERR(msg_klucz, "Pasazer: blad ftok msg");
+         int msg_id = msgget(msg_klucz, 0600);
+         CHECK_ERR(msg_id, "Pasazer: blad msgget");
+
+        /* Sprawdzenie czy stacja jest jeszcze otwarta */
+        if (!stan->stacja_otwarta || stan->koniec_symulacji)
+	 {
+        	printf("[PASAZER %d] Stacja zamknieta. Odchodze.\n", moj_pid);
+        	shmdt(stan);
+        	return 0;
+    	}
+
+	/* 4. Kupno biletu (VIP ma pierwszenstwo / idzie bez kolejki) */
+        KomunikatBilet msg;
+        size_t rozmiar_msg = sizeof(KomunikatBilet) - sizeof(long);
+
+        msg.mtype = MTYPE_DO_KASY;
+        msg.pid_pasazera = moj_pid;
+        msg.kierunek = kierunek;
+        msg.czy_rower = czy_rower;
+        msg.bilet_wydany = 0;
+
+       if (czy_vip)
+       {
+        	printf("[PASAZER %d] Jestem VIP! Kupuje bilet poza kolejnoscia.\n", moj_pid);
+       }	
+	
 	
 	return 0;
 }
