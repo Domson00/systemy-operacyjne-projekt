@@ -211,7 +211,12 @@ int main(int argc, char *argv[]) {
         uruchom("./maszynista");
     }
 
-    uruchom("./pasazer");
+    /* Generowanie 5 pasazerow do testow (tymczasowo) */
+    for (int i = 0; i < 5; i++)
+    {
+    	uruchom("./pasazer");
+	sleep(1);
+    }
 
     while (wait(NULL) > 0);
     sprzataj_ipc();

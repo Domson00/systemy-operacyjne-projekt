@@ -10,14 +10,14 @@ int main(void)
 	
 	/* 1. Losowanie cech pasazera */
 	int wiek = (rand() % 80) + 1; /* 1 - 80 lat */
-	int ma_opiekuna = if (wiek < 8) ? 1 : 0; /* dziecko < 8 lat jedzie z opiekunem */
+	int ma_opiekuna = (wiek < 8) ? 1 : 0; /* dziecko < 8 lat jedzie z opiekunem */
 	int czy_rower = (rand() % 100 < 20) ? 1 : 0; /* 20% szans na rower */
 	if (ma_opiekuna)
 	{	
 		czy_rower = 0; /* uproszczenie - opiekun z dzieckiem bez roweru */
 	}
 	char kierunek = (rand() % 2) ? 'A' : 'B';
-	int czy_vip = (rand() 1000 < 5) ? 1 : 0; /* 0,5% szans na bycie VIPem */
+	int czy_vip = (rand() %  1000 < 5) ? 1 : 0; /* 0,5% szans na bycie VIPem */
 	
 	printf("[PASAZER %d] Przybylem na stacje: wiek=%d (opiekun=%d), rower=%d, kierunek=%c, VIP=%d\n",
            moj_pid, wiek, ma_opiekuna, czy_rower, kierunek, czy_vip);
@@ -63,6 +63,35 @@ int main(void)
         	printf("[PASAZER %d] Jestem VIP! Kupuje bilet poza kolejnoscia.\n", moj_pid);
        }	
 	
+	if (msgsnd(msg_id, &msg, rozmiar_msg, 0) == -1)
+	{
+		if (errno != EIDRM && errno != EINVAL)
+		{
+			perror("Pasazer: blad msgsnd");
+		}
+		shmdt(stan);
+		return 0;
+	}
 	
+	/* Czekanie na odpowiedzzaadresowana wylacznie na nasz PID */
+	if (msgrcv(msg_id, &msg, rozmiar_msg, moj_pid, 0) == -1)
+	{
+        	if (errno != EIDRM && errno != EINVAL && errno != EINTR)
+		{
+            		perror("Pasazer: blad msgrcv");
+		}
+
+		shmdt(stan);
+		return 0;
+        }
+	
+	if (msg.bilet_wydany) 
+	{
+        	printf("[PASAZER %d] Mam bilet na kierunek %c. Czekam na peronie na swoj pociag.\n",
+               		moj_pid, kierunek);
+    	}
+
+    	/* Na tym etapie pasazer konczy */
+    	shmdt(stan);
 	return 0;
 }
